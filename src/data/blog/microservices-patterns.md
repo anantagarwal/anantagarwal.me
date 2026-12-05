@@ -73,7 +73,7 @@ flowchart LR
 - The page is only as fast as the slowest service in the fan-out.
 - You must decide whether to return a partial page or fail the whole request when one service is down.
 
-**Don't use when:** You need to filter, paginate, or sort across services (for example, "orders over ₹5,000 from customers in Mumbai"), because the composer would have to pull huge datasets into memory to join them.
+**Don't use when:** You need to filter, paginate, or sort across services (for example, "orders over \$100 from customers in London"), because the composer would have to pull huge datasets into memory to join them.
 
 ### 3. Saga Pattern
 
@@ -191,7 +191,7 @@ flowchart LR
 **Costs:**
 
 - Events are permanent, so changing their schema later requires versioning or upcasting old events.
-- Ad-hoc queries like "orders over ₹5,000" cannot run efficiently against an append-only log and require a CQRS read model.
+- Ad-hoc queries like "orders over \$100" cannot run efficiently against an append-only log and require a CQRS read model.
 
 **Use where history has value:** Financial ledgers, audit trails, and bookings. Avoid it for data where only the current value matters, like a user's profile picture.
 
