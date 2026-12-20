@@ -53,3 +53,19 @@ export function formatDuration(
   if (months > 0) segments.push(`${months} ${months === 1 ? "mo" : "mos"}`);
   return segments.join(" ");
 }
+
+/**
+ * Returns completed whole years elapsed since the given 1-indexed month and year.
+ */
+export function getCompletedYears(
+  startYear: number,
+  startMonth: number,
+  now = new Date()
+): number {
+  const monthIndex = startMonth - 1;
+  let years = now.getFullYear() - startYear;
+  if (now.getMonth() < monthIndex) {
+    years--;
+  }
+  return Math.max(0, years);
+}

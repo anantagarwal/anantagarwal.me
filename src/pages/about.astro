@@ -1,6 +1,14 @@
 ---
 import AboutLayout from "@/layouts/AboutLayout.astro";
 import Timeline from "@/components/Timeline.astro";
+import { getCompletedYears } from "@/utils/formatDuration";
+
+const CAREER_START_YEAR = 2006;
+const CAREER_START_MONTH = 10; // October
+const yearsOfExperience = getCompletedYears(
+  CAREER_START_YEAR,
+  CAREER_START_MONTH
+);
 ---
 
 <AboutLayout frontmatter={{ title: "About" }}>
@@ -30,10 +38,17 @@ import Timeline from "@/components/Timeline.astro";
 
       <div class="space-y-4 text-base leading-relaxed text-text-secondary sm:text-lg font-normal flex-1">
         <p>
-          I'm a software engineer with 19+ years of experience designing and
-          delivering enterprise applications, from frontend to backend, mostly
-          on open-source technologies. I enjoy building secure, scalable systems
-          and care about clean architecture and maintainable code.
+          I'm a software engineer with{" "}
+          <span
+            data-career-start-year={CAREER_START_YEAR}
+            data-career-start-month={CAREER_START_MONTH}
+          >
+            {yearsOfExperience}+
+          </span>{" "}
+          years of experience designing and delivering enterprise applications,
+          from frontend to backend, mostly on open-source technologies. I enjoy
+          building secure, scalable systems and care about clean architecture
+          and maintainable code.
         </p>
         <p>
           I like solving hard engineering problems with pragmatic design. For me
@@ -57,3 +72,23 @@ import Timeline from "@/components/Timeline.astro";
     </section>
   </div>
 </AboutLayout>
+
+<script>
+  import { getCompletedYears } from "@/utils/formatDuration";
+
+  function updateExperienceYears() {
+    document
+      .querySelectorAll<HTMLElement>(
+        "[data-career-start-year][data-career-start-month]"
+      )
+      .forEach(el => {
+        const startYear = Number(el.dataset.careerStartYear);
+        const startMonth = Number(el.dataset.careerStartMonth);
+        if (!Number.isFinite(startYear) || !Number.isFinite(startMonth)) return;
+        el.textContent = `${getCompletedYears(startYear, startMonth)}+`;
+      });
+  }
+
+  updateExperienceYears();
+  document.addEventListener("astro:page-load", updateExperienceYears);
+</script>
