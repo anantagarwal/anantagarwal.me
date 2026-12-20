@@ -53,4 +53,3 @@ export function formatDuration(
   if (months > 0) segments.push(`${months} ${months === 1 ? "mo" : "mos"}`);
   return segments.join(" ");
 }
-

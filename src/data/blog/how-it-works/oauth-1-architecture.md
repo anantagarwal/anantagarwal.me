@@ -13,7 +13,7 @@ tags:
 description: "A systems-level deep dive into OAuth 2.0 fundamentals: the credential delegation problem, RFC 6749 roles, the physical reality of front vs back channels, and why the Implicit flow died."
 ---
 
-Modern software architecture relies on distributed authorization. When a third-party application wants to read files from Google Drive, print photos from Instagram, or synchronize events with Microsoft Outlook, it must never receive the user's primary password. 
+Modern software architecture relies on distributed authorization. When a third-party application wants to read files from Google Drive, print photos from Instagram, or synchronize events with Microsoft Outlook, it must never receive the user's primary password.
 
 Before OAuth, granting third-party access meant surrendering your raw account credentials. Early financial aggregators literally prompted users for their online banking username and password, storing them in plaintext or reversible encryption to scrape transaction screens via headless scripts.
 
@@ -32,14 +32,14 @@ This article is Part 1 of a technical deep dive into OAuth 2.0 mechanics. We exa
 
 ## OAuth 2.0 vs OpenID Connect: The Hotel Keycard Analogy
 
-The most persistent source of architectural bugs in modern identity systems is conflating *delegated authorization* with *federated authentication*. 
+The most persistent source of architectural bugs in modern identity systems is conflating _delegated authorization_ with _federated authentication_.
 
-- **OAuth 2.0** answers: *What is this software allowed to do on my behalf?*
-- **OpenID Connect (OIDC)** answers: *Who is the user currently sitting at the keyboard?*
+- **OAuth 2.0** answers: _What is this software allowed to do on my behalf?_
+- **OpenID Connect (OIDC)** answers: _Who is the user currently sitting at the keyboard?_
 
 OAuth 2.0 issues an **Access Token**. An access token is an authorization credential meant for APIs (Resource Servers). The client application that holds this token is not supposed to inspect it or understand its contents. To the client, an access token is merely an opaque string to attach to an HTTP `Authorization: Bearer <token>` header ([RFC 6750](https://datatracker.ietf.org/doc/html/rfc6750)).
 
-OpenID Connect is an identity layer built directly on top of OAuth 2.0. It introduces an **ID Token**. An ID token is an identity assertion formatted as a signed JSON Web Token (JWT). It is explicitly intended for the *client application* to parse, cryptographically verify, and read to establish the user's local session.
+OpenID Connect is an identity layer built directly on top of OAuth 2.0. It introduces an **ID Token**. An ID token is an identity assertion formatted as a signed JSON Web Token (JWT). It is explicitly intended for the _client application_ to parse, cryptographically verify, and read to establish the user's local session.
 
 ```mermaid
 flowchart LR
@@ -58,9 +58,9 @@ flowchart LR
 
 Consider checking into a hotel:
 
-1. **The Passport (OpenID Connect ID Token).** When you arrive at the reception desk, you present your government passport. The receptionist verifies your photo, confirms your name, and checks your reservation. The passport proves *who you are*. Once the clerk verifies your identity, they hand the passport back to you. The hotel doors do not read your passport.
+1. **The Passport (OpenID Connect ID Token).** When you arrive at the reception desk, you present your government passport. The receptionist verifies your photo, confirms your name, and checks your reservation. The passport proves _who you are_. Once the clerk verifies your identity, they hand the passport back to you. The hotel doors do not read your passport.
 2. **The Keycard (OAuth 2.0 Access Token).** The receptionist hands you a magnetic keycard. The keycard does not have your name or photo printed on it. It simply contains encoded permissions: access to Room 304 and the fitness center until 11:00 AM tomorrow.
-3. **The Door Lock (Resource Server / API).** When you swipe your card at Room 304, the electronic lock on the door reads the magnetic strip. The lock does not know who you are, nor does it care. It only evaluates one condition: *Does this keycard hold valid authorization to retract the latch right now?*
+3. **The Door Lock (Resource Server / API).** When you swipe your card at Room 304, the electronic lock on the door reads the magnetic strip. The lock does not know who you are, nor does it care. It only evaluates one condition: _Does this keycard hold valid authorization to retract the latch right now?_
 
 Using an OAuth 2.0 access token to authenticate a user in your application is the equivalent of a security guard looking at a plastic hotel keycard and saying, "Because this card opens Room 304, you must be Alice Smith." The keycard proves capability, not identity.
 
@@ -93,42 +93,51 @@ flowchart TB
 ```
 
 ### 1. Resource Owner (User)
+
 The entity capable of granting access to a protected resource. When the resource owner is an individual, we refer to them as the end user. The resource owner possesses the ultimate authority to authorize third-party software to act on their behalf.
 
 ### 2. User Agent (Device / Browser)
+
 The software runtime through which the Resource Owner interacts with the system. This is typically a web browser, a mobile operating system browser view, or a terminal environment. The user agent is an untrusted intermediary: it executes inside an environment controlled by the user, caching URLs, recording navigation history, and executing client scripts.
 
 ### 3. Client (Application)
+
 The application making protected resource requests on behalf of the resource owner and with its authorization. The term "client" does not denote where the code runs; it simply denotes the software requesting access. A client may be a server-side Go service, a React Single Page Application (SPA), a native iOS application, or a cron daemon.
 
 ### 4. Authorization Server (AS)
+
 The server issuing access tokens to the client after successfully authenticating the resource owner and obtaining authorization. In enterprise deployments, the authorization server is often an Identity Provider (IdP) like Okta, Keycloak, Auth0, or Ping Identity. It hosts the user login interface, handles multi-factor authentication (MFA), evaluates risk policies, and manages consent lifecycles.
 
 ### 5. Resource Server (RS / API)
+
 The server hosting the protected resources, capable of accepting and responding to protected resource requests using access tokens. This is the API your client wants to consume: GitHub's REST API, a payments gateway, or an internal microservice cluster. The resource server does not concern itself with how the token was obtained; its duty is strictly to validate incoming tokens and enforce access control policies.
 
 ## Client Profiles: Confidential vs Public
 
 An authorization system cannot make uniform assumptions about client security. Where the client code executes determines its cryptographic capabilities. [RFC 6749 Section 2.1](https://datatracker.ietf.org/doc/html/rfc6749#section-2.1) divides clients into two distinct profiles.
 
-| Property | Confidential Client | Public Client |
-| :--- | :--- | :--- |
-| **Execution Environment** | Secure server-side infrastructure (e.g. Node.js backend, Go API, Java Spring service) | Client-controlled hardware (e.g. iOS/Android apps, React SPAs, Electron apps) |
-| **Credential Storage** | Can protect long-term cryptographic secrets (API keys, private keys, certificates) | Cannot protect secrets; all embedded assets can be decompiled or inspected |
+| Property                  | Confidential Client                                                                                           | Public Client                                                                                                                         |
+| :------------------------ | :------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------ |
+| **Execution Environment** | Secure server-side infrastructure (e.g. Node.js backend, Go API, Java Spring service)                         | Client-controlled hardware (e.g. iOS/Android apps, React SPAs, Electron apps)                                                         |
+| **Credential Storage**    | Can protect long-term cryptographic secrets (API keys, private keys, certificates)                            | Cannot protect secrets; all embedded assets can be decompiled or inspected                                                            |
 | **Client Authentication** | Authenticates directly against the Authorization Server using mutual TLS, private key JWTs, or client secrets | Cannot authenticate; uses Proof Key for Code Exchange (PKCE) to bind the authorization code to the app instance that started the flow |
-| **Trust Model** | Higher trust; the AS can verify the client's identity on every token request | Lower trust; runs in an adversarial sandbox exposed to user observation and manipulation |
+| **Trust Model**           | Higher trust; the AS can verify the client's identity on every token request                                  | Lower trust; runs in an adversarial sandbox exposed to user observation and manipulation                                              |
 
 ### Confidential Clients and Application Identity
-A confidential client runs inside a protected data center or cloud environment where end users cannot inspect the process memory, read environment variables, or intercept internal network sockets. 
+
+A confidential client runs inside a protected data center or cloud environment where end users cannot inspect the process memory, read environment variables, or intercept internal network sockets.
 
 Because confidential clients can maintain secrets, the Authorization Server can reliably verify the application's identity. Traditional setups use a shared `client_id` and `client_secret`. Modern systems avoid shared symmetric secrets in favor of asymmetric cryptographic authentication:
+
 - **Private Key JWT ([RFC 7523](https://datatracker.ietf.org/doc/html/rfc7523)).** The client generates an asymmetric key pair. It registers the public key with the Authorization Server and signs a client assertion JWT with its private key whenever requesting tokens.
 - **Mutual TLS (mTLS) Client Authentication ([RFC 8705](https://datatracker.ietf.org/doc/html/rfc8705)).** The client establishes a TLS connection where both client and server present X.509 certificates, binding the transport session directly to the client's cryptographic identity.
 
 ### Public Clients
+
 A public client executes on a device controlled by the user. This includes mobile applications running on iOS or Android, Single Page Applications executing within a web browser, and desktop binaries distributed to workstations.
 
 Any secret embedded within a mobile APK or JavaScript bundle is compromised the moment the application is distributed:
+
 - Mobile APKs can be unpacked using tools like `apktool` or inspected via dynamic instrumentation with Frida.
 - JavaScript running in a browser can be read directly via browser developer tools or intercepted via network inspection proxies.
 - Decompilers can extract any hardcoded strings, symmetric API keys, or embedded tokens in seconds.
@@ -156,13 +165,15 @@ flowchart TB
 ```
 
 ### The Courier vs Pneumatic Tube Analogy
+
 To understand the difference, consider sending sensitive documents between two bank branches:
 
 - **The Front Channel is a hand delivery by a third-party courier.** You take an envelope, hand it to a freelance bicycle courier on the street, and ask them to ride across town and hand it to the manager at Branch B. The courier can look at the envelope, write down whatever is stamped on the outside, drop it, or deliver it to the wrong desk. You have no direct control over the transit path; you are relying on an untrusted intermediary to bounce the payload forward.
 - **The Back Channel is an armored pneumatic tube.** A secure, direct pipe connects Branch A directly to Branch B. It uses end-to-end authenticated transport. You insert the document into the tube, press a button, and it arrives directly inside the secure vault of Branch B without passing through any third party's hands.
 
 ### Front Channel Dynamics
-The front channel moves data **indirectly** by leveraging the User Agent (browser) as a relay mechanism. 
+
+The front channel moves data **indirectly** by leveraging the User Agent (browser) as a relay mechanism.
 
 When an Authorization Server needs to send information to a client application via the front channel, it does not open a network socket to the client. Instead, it returns an HTTP redirect response to the browser:
 
@@ -174,19 +185,21 @@ Location: https://client.example.com/callback?code=splat-938210&state=xyz123
 The browser receives this instruction and immediately executes a `GET` request to `client.example.com` with the parameters encoded directly inside the target URL.
 
 **Characteristics and Failure Modes of the Front Channel:**
+
 1. **Observable in browser history and logs.** Every URL traversed by a browser is recorded in the local navigation history database.
 2. **Exposed in intermediate proxy logs.** Web proxies, firewalls, and CDN edge servers log full request URIs, including query parameters, into access logs.
 3. **Leaked via the HTTP Referer header.** If the callback page loads external resources (scripts, images, analytics beacons), the browser automatically includes the full current URL in the `Referer` header sent to those third parties.
 4. **Subject to URL truncation.** Browsers and intermediate gateways enforce arbitrary limits on maximum URL length (often 2048 to 8192 bytes), making it impossible to pass large cryptographic payloads reliably.
 
 ### Back Channel Dynamics
+
 The back channel is a **direct point-to-point HTTPS connection** established between the client application's execution environment and the Authorization Server's token endpoint.
 
-A critical point of confusion for many software engineers is the word "back". **Back channel does not mean "backend server".** It means a direct network socket using TLS between the client runtime and the server endpoint, with no browser redirection in the middle. 
+A critical point of confusion for many software engineers is the word "back". **Back channel does not mean "backend server".** It means a direct network socket using TLS between the client runtime and the server endpoint, with no browser redirection in the middle.
 
 When a Single Page Application running in a browser executes `fetch("https://auth.example.com/oauth/token", { method: "POST", ... })`, that HTTP request is traveling over a **back channel**. The payload is contained in the HTTP POST request body, protected by TLS encryption, and never appears in browser history, address bars, or HTTP referer headers.
 
-Note the limit of this guarantee: the *transport* is direct, but the tokens returned to a browser-based client land in JavaScript-accessible memory. A back channel from a browser protects against URL leakage, not against Cross-Site Scripting (XSS). This is why Part 2 recommends keeping tokens out of the browser entirely.
+Note the limit of this guarantee: the _transport_ is direct, but the tokens returned to a browser-based client land in JavaScript-accessible memory. A back channel from a browser protects against URL leakage, not against Cross-Site Scripting (XSS). This is why Part 2 recommends keeping tokens out of the browser entirely.
 
 ## The Demise of the Implicit Flow
 
@@ -208,7 +221,7 @@ sequenceDiagram
   participant UA as Browser
   participant AS as Authorization Server
   participant RS as Resource Server
-  
+
   User->>UA: Click Login
   UA->>AS: GET /authorize?response_type=token...
   AS->>UA: Display login and consent
@@ -221,6 +234,7 @@ sequenceDiagram
 ```
 
 ### Why the Implicit Flow is Flawed and Deprecated
+
 The Implicit flow violated foundational security principles by delivering bearer credentials across an untrusted channel.
 
 1. **Token Persistence in Browser History.** The full callback URL, fragment included, is recorded in the browser's history, where other users of the device, sync services, or malware can recover it.
@@ -256,11 +270,13 @@ flowchart LR
 A scope is a space-delimited list of case-sensitive strings representing permissions requested by the client. RFC 6749 defines the **syntax** (each `scope-token` is a string of printable ASCII characters excluding space, `"` and `\`, and the order of tokens does not matter) but intentionally leaves the **semantics** undefined, allowing APIs to design authorization models tailored to their domain.
 
 Common patterns for scope naming include:
+
 - Action-Resource: `read:reports`, `write:orders`
 - Hierarchical: `calendar.events.readonly`, `user.profile.write`
 - Role-based: `admin`, `auditor`
 
 ### The Lifecycle of Consent
+
 When an application requests authorization, it presents a list of desired scopes:
 
 ```http
@@ -280,7 +296,7 @@ The Authorization Server evaluates this request through a deterministic pipeline
 1. **Client Scope Validation.** The Authorization Server queries its internal client registry to verify that `analytics-dashboard-492` is permitted to request `write:transactions`. If the client asks for an administrative scope it was never registered for, the Authorization Server rejects it with an `invalid_scope` error. Because the client and redirect URI are valid, this error is delivered by redirecting back to the client (`?error=invalid_scope&state=...`, [RFC 6749 Section 4.1.2.1](https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.2.1)). The AS only shows an error page itself when the client or redirect URI is invalid.
 2. **Consent Prompt Evaluation.** If the scopes are valid, the server checks if the user has already granted permanent consent for this client and this exact scope set. If not, the server presents a consent screen.
 3. **User Discretion and Downscoping.** The Resource Owner reviews the requested permissions. Advanced authorization servers allow granular consent: the user may uncheck `write:transactions` while permitting `read:transactions`.
-4. **Token Issuance with Final Scopes.** The Authorization Server returns an authorization code bound to the *consented* scopes, not necessarily the *requested* scopes. When the client exchanges the code for a token, the response includes the granted scope. Per [RFC 6749 Section 5.1](https://datatracker.ietf.org/doc/html/rfc6749#section-5.1), `scope` is OPTIONAL when it is identical to the requested scope and REQUIRED when it differs. An absent `scope` therefore means "everything you asked for":
+4. **Token Issuance with Final Scopes.** The Authorization Server returns an authorization code bound to the _consented_ scopes, not necessarily the _requested_ scopes. When the client exchanges the code for a token, the response includes the granted scope. Per [RFC 6749 Section 5.1](https://datatracker.ietf.org/doc/html/rfc6749#section-5.1), `scope` is OPTIONAL when it is identical to the requested scope and REQUIRED when it differs. An absent `scope` therefore means "everything you asked for":
 
 ```json
 {

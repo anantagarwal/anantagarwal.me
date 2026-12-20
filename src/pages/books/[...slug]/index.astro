@@ -1,0 +1,25 @@
+---
+import { type CollectionEntry, getCollection } from "astro:content";
+import BookDetails from "@/layouts/BookDetails.astro";
+import getSortedBooks from "@/utils/getSortedBooks";
+import { getBookPath } from "@/utils/getPath";
+
+export interface Props {
+  book: CollectionEntry<"books">;
+}
+
+export async function getStaticPaths() {
+  const books = await getCollection("books", ({ data }) => !data.draft);
+  return books.map(book => ({
+    params: { slug: getBookPath(book.id, book.filePath, false) },
+    props: { book },
+  }));
+}
+
+const { book } = Astro.props;
+
+const books = await getCollection("books");
+const sortedBooks = getSortedBooks(books);
+---
+
+<BookDetails book={book} books={sortedBooks} />

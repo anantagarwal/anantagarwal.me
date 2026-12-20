@@ -78,6 +78,20 @@ const isActive = (path: string) => {
         </li>
         <li>
           <a
+            href="/books"
+            class:list={[
+              "block px-3 py-1.5 text-xs font-mono font-medium rounded transition-colors text-text-tertiary hover:text-text-primary hover:bg-surface-1",
+              {
+                "active-nav !text-text-primary !bg-surface-2":
+                  isActive("/books"),
+              },
+            ]}
+          >
+            Books
+          </a>
+        </li>
+        <li>
+          <a
             href="/tags"
             class:list={[
               "block px-3 py-1.5 text-xs font-mono font-medium rounded transition-colors text-text-tertiary hover:text-text-primary hover:bg-surface-1",

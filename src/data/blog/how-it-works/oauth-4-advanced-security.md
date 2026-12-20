@@ -106,7 +106,7 @@ The client generates a high-entropy `code_verifier` and keeps it in memory, neve
 
 An attacker who steals the code from the redirect has the code and the challenge, but SHA-256 is preimage resistant, so they cannot derive the verifier. Without it, the code is worthless. An attacker who injects their code into the victim's session fails the other way around: the victim's client holds a verifier for a different challenge, so the exchange fails.
 
-Two practical notes. Always use `S256`. The `plain` method sends the verifier as the challenge and defeats the purpose, and FAPI forbids it. And watch for downgrades: if PKCE is optional, an attacker can obtain a code from a flow they start *without* a `code_challenge` and inject it into the victim's session. The victim's client then redeems it with its own `code_verifier`, and an AS that ignores a verifier it has nothing to compare against will happily issue tokens. [RFC 9700 Section 2.1.1](https://datatracker.ietf.org/doc/html/rfc9700#section-2.1.1) requires the Authorization Server to support PKCE and to **reject a token request containing a `code_verifier` when the authorization request had no `code_challenge`**. FAPI 2.0 and OAuth 2.1 go further and require PKCE on every authorization request.
+Two practical notes. Always use `S256`. The `plain` method sends the verifier as the challenge and defeats the purpose, and FAPI forbids it. And watch for downgrades: if PKCE is optional, an attacker can obtain a code from a flow they start _without_ a `code_challenge` and inject it into the victim's session. The victim's client then redeems it with its own `code_verifier`, and an AS that ignores a verifier it has nothing to compare against will happily issue tokens. [RFC 9700 Section 2.1.1](https://datatracker.ietf.org/doc/html/rfc9700#section-2.1.1) requires the Authorization Server to support PKCE and to **reject a token request containing a `code_verifier` when the authorization request had no `code_challenge`**. FAPI 2.0 and OAuth 2.1 go further and require PKCE on every authorization request.
 
 The [history of PKCE](https://oauth.net/2/pkce/) is instructive. It was designed in 2015 for native mobile apps, which could not keep a client secret and were exposed to the custom scheme interception above. It was then recognized that the same injection class applies to every client type, including confidential ones, and the current Security BCP recommends it everywhere. OAuth 2.1 makes it mandatory.
 
@@ -326,7 +326,7 @@ The second half of [RFC 8705](https://www.rfc-editor.org/rfc/rfc8705#section-3) 
 
 The binding is enforced by the TLS handshake, which already proves private-key possession. There is nothing extra to build per request.
 
-Certificate binding does not require mTLS *client authentication*. [RFC 8705 Section 4](https://www.rfc-editor.org/rfc/rfc8705#section-4) lets a client that authenticates some other way, or a public client that cannot authenticate at all, present a self-signed certificate purely to bind its tokens.
+Certificate binding does not require mTLS _client authentication_. [RFC 8705 Section 4](https://www.rfc-editor.org/rfc/rfc8705#section-4) lets a client that authenticates some other way, or a public client that cannot authenticate at all, present a self-signed certificate purely to bind its tokens.
 
 The constraint is the same as for mTLS client authentication: the TLS terminator must pass certificate information to the component that validates tokens, and each hop in a proxy chain needs a plan for it.
 
@@ -340,7 +340,12 @@ The client generates a key pair and attaches a fresh signed proof to every reque
 {
   "typ": "dpop+jwt",
   "alg": "ES256",
-  "jwk": { "kty": "EC", "crv": "P-256", "x": "l8tFrhx-34tV3hRICRDY9zCkDlpBhF42UQUfWVAWBFs", "y": "9VE4jf_Ok_o64zbTTlcuNJajHmt6v9TDVrU0CdvGRDA" }
+  "jwk": {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "l8tFrhx-34tV3hRICRDY9zCkDlpBhF42UQUfWVAWBFs",
+    "y": "9VE4jf_Ok_o64zbTTlcuNJajHmt6v9TDVrU0CdvGRDA"
+  }
 }
 ```
 
@@ -356,7 +361,7 @@ The client generates a key pair and attaches a fresh signed proof to every reque
 
 The claims, and what each one defeats:
 
-- **`htm` and `htu`** bind the proof to one HTTP method and URL, so a proof captured for `GET /orders` cannot be replayed as `DELETE /orders/1`. Note that `htu` is compared *without* the query string and fragment, so the proof does not bind query parameters.
+- **`htm` and `htu`** bind the proof to one HTTP method and URL, so a proof captured for `GET /orders` cannot be replayed as `DELETE /orders/1`. Note that `htu` is compared _without_ the query string and fragment, so the proof does not bind query parameters.
 - **`iat` and `jti`** limit the proof to a short window and make each one unique, so servers can reject replays within that window.
 - **`ath`** is the hash of the access token, binding the proof to this specific token.
 - **`nonce`** (optional) lets the server hand out a value the client must include, which prevents the client from pre-generating proofs for future use. The server delivers it in a `DPoP-Nonce` response header, typically alongside an `error="use_dpop_nonce"` response that tells the client to retry with it.
@@ -387,7 +392,7 @@ sequenceDiagram
 
 An attacker who exfiltrates the token cannot produce valid proofs without the private key. In a browser the key can be generated as a **non-extractable** WebCrypto key, so even an XSS payload can use it only while the page is compromised, and cannot take it away.
 
-Be precise about what DPoP does not do. It does not prevent an attacker with live code execution in the client from making requests through it. It stops the *portable* theft case: tokens copied out of logs, gateways, and storage. FAPI 2.0 accepts either DPoP or mTLS binding, and the choice mostly follows where you can operate TLS termination.
+Be precise about what DPoP does not do. It does not prevent an attacker with live code execution in the client from making requests through it. It stops the _portable_ theft case: tokens copied out of logs, gateways, and storage. FAPI 2.0 accepts either DPoP or mTLS binding, and the choice mostly follows where you can operate TLS termination.
 
 Because tokens are sender-constrained, FAPI 2.0 also tightens other parts of the token lifecycle. Authorization codes must expire within 60 seconds, and refresh-token rotation is discouraged: a bound refresh token is already useless to a thief, and rotation adds failure modes (lost responses, races) without adding protection.
 
@@ -502,17 +507,17 @@ The result is the missing end of the chain. A payment instruction is signed by t
 
 Each extension answers one question about one message. Reading the FAPI 2.0 profile with the table below in mind makes the requirements less arbitrary.
 
-| Message | Attack | Mechanism | Spec |
-| :--- | :--- | :--- | :--- |
-| Authorization request | Parameter tampering, leakage, unauthenticated requests | PAR | [RFC 9126](https://www.rfc-editor.org/rfc/rfc9126.html) |
-| Authorization response (code) | Code injection and theft | PKCE | [RFC 7636](https://datatracker.ietf.org/doc/html/rfc7636) |
-| Authorization response (issuer) | Mix-up | `iss` parameter | [RFC 9207](https://www.rfc-editor.org/rfc/rfc9207.html) |
-| Token request | Shared secret theft and replay | `private_key_jwt` or mTLS client auth | [RFC 7523](https://datatracker.ietf.org/doc/html/rfc7523), [RFC 8705](https://www.rfc-editor.org/rfc/rfc8705) |
-| Access token | Theft and replay of bearer tokens | mTLS binding or DPoP | [RFC 8705](https://www.rfc-editor.org/rfc/rfc8705), [RFC 9449](https://datatracker.ietf.org/doc/html/rfc9449) |
-| Authorization request (evidence) | Repudiation by client | JAR | [RFC 9101](https://datatracker.ietf.org/doc/html/rfc9101) |
-| Authorization response (evidence) | Repudiation by AS | JARM | [JARM](https://openid.net/specs/oauth-v2-jarm.html) |
-| Introspection response | Repudiation, tampering behind TLS terminators | Signed introspection | [RFC 9701](https://datatracker.ietf.org/doc/html/rfc9701) |
-| API request and response | Repudiation, integrity across intermediaries | HTTP Message Signatures | [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421.html) |
+| Message                           | Attack                                                 | Mechanism                             | Spec                                                                                                          |
+| :-------------------------------- | :----------------------------------------------------- | :------------------------------------ | :------------------------------------------------------------------------------------------------------------ |
+| Authorization request             | Parameter tampering, leakage, unauthenticated requests | PAR                                   | [RFC 9126](https://www.rfc-editor.org/rfc/rfc9126.html)                                                       |
+| Authorization response (code)     | Code injection and theft                               | PKCE                                  | [RFC 7636](https://datatracker.ietf.org/doc/html/rfc7636)                                                     |
+| Authorization response (issuer)   | Mix-up                                                 | `iss` parameter                       | [RFC 9207](https://www.rfc-editor.org/rfc/rfc9207.html)                                                       |
+| Token request                     | Shared secret theft and replay                         | `private_key_jwt` or mTLS client auth | [RFC 7523](https://datatracker.ietf.org/doc/html/rfc7523), [RFC 8705](https://www.rfc-editor.org/rfc/rfc8705) |
+| Access token                      | Theft and replay of bearer tokens                      | mTLS binding or DPoP                  | [RFC 8705](https://www.rfc-editor.org/rfc/rfc8705), [RFC 9449](https://datatracker.ietf.org/doc/html/rfc9449) |
+| Authorization request (evidence)  | Repudiation by client                                  | JAR                                   | [RFC 9101](https://datatracker.ietf.org/doc/html/rfc9101)                                                     |
+| Authorization response (evidence) | Repudiation by AS                                      | JARM                                  | [JARM](https://openid.net/specs/oauth-v2-jarm.html)                                                           |
+| Introspection response            | Repudiation, tampering behind TLS terminators          | Signed introspection                  | [RFC 9701](https://datatracker.ietf.org/doc/html/rfc9701)                                                     |
+| API request and response          | Repudiation, integrity across intermediaries           | HTTP Message Signatures               | [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421.html)                                                       |
 
 A practical way to adopt these, rather than all at once:
 

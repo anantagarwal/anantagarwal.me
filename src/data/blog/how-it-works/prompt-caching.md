@@ -52,7 +52,7 @@ flowchart LR
   class P_KV,D_OUT data;
 ```
 
-1. **Prefill (Ingesting the Prompt)**: 
+1. **Prefill (Ingesting the Prompt)**:
    The model takes all your input tokens at once. Because all tokens are known upfront, the GPU runs massive, highly parallel matrix multiplications (GEMM). Prefill is **compute-bound**: it pushes GPU Tensor Cores to their limit calculating the initial attention representations for every token.
 2. **Decode (Generating Tokens One by One)**:
    The model generates words sequentially, one token per step. Each new token must attend to all previous tokens. Because this step produces only a single token at a time, it cannot fully utilize the GPU's raw compute power; instead, it is **memory-bandwidth bound**, waiting on the GPU memory (VRAM) to stream weights and prior context.
@@ -100,9 +100,10 @@ flowchart TB
 #### The Math of Redundant Work
 
 Let's look at real numbers for a standard coding agent:
-* **Static Prefix ($S$)**: 25,000 tokens (detailed system rules, coding guidelines, tool schemas).
-* **Per-Turn Delta ($\Delta$)**: 2,000 tokens (diffs, tool outputs, user comments).
-* **Agent Loop Length ($T$)**: 30 turns.
+
+- **Static Prefix ($S$)**: 25,000 tokens (detailed system rules, coding guidelines, tool schemas).
+- **Per-Turn Delta ($\Delta$)**: 2,000 tokens (diffs, tool outputs, user comments).
+- **Agent Loop Length ($T$)**: 30 turns.
 
 The total prefill tokens processed across all 30 turns without caching is:
 
@@ -110,7 +111,7 @@ $$
 N_{\text{total}} = \sum_{t=1}^T (S + t\Delta) = (30 \times 25{,}000) + \left(2{,}000 \times \frac{30 \times 31}{2}\right) = 1{,}680{,}000 \text{ tokens}
 $$
 
-The server ends up processing **1.68 million tokens of prefill compute**. 
+The server ends up processing **1.68 million tokens of prefill compute**.
 
 With prompt caching, the engine processes the 25,000-token system prompt **once**, and on each subsequent turn only processes the new 2,000-token delta:
 
@@ -160,17 +161,19 @@ flowchart LR
 ```
 
 ### Why Can't We Just Cache the Text Output?
+
 In standard web development, caching stores final HTTP responses or database query results. But an agent's next turn is **never identical to the previous one**: it contains new tool results and requires a brand-new response.
 
 Prompt caching does not cache the output text. It caches the **internal numerical vectors (Keys and Values)** that the attention mechanism computed for the input tokens. This allows the model to generate a brand-new answer while reusing all the reading work it already did.
 
 ### The Economics of Prompt Caching
+
 Because the inference provider's GPUs do not need to re-run matrix multiplications for cached tokens, providers pass these hardware savings directly to users:
 
-* **Anthropic (Claude)**: 90% discount on cached input tokens (with a 25% one-time surcharge to create the cache).
-* **DeepSeek**: 90% discount on cached input tokens.
-* **OpenAI (GPT-4o)**: 50% automatic discount on cached input tokens.
-* **Google (Gemini)**: Up to 75% discount on cached context.
+- **Anthropic (Claude)**: 90% discount on cached input tokens (with a 25% one-time surcharge to create the cache).
+- **DeepSeek**: 90% discount on cached input tokens.
+- **OpenAI (GPT-4o)**: 50% automatic discount on cached input tokens.
+- **Google (Gemini)**: Up to 75% discount on cached context.
 
 For an agent running 20 to 50 iterations per task, prompt caching routinely drops API costs by **60% to 80%**, while dropping Time To First Token from several seconds down to a fraction of a second.
 
@@ -226,16 +229,17 @@ $$
 \text{Attention}(Q, K, V) = \text{softmax}\left(\frac{Q K^T}{\sqrt{d_k}}\right) V
 $$
 
-* **Query ($Q$)**: "What am I looking for right now?"
-* **Key ($K$)**: "What information do I contain?"
-* **Value ($V$)**: "Here is my actual content."
+- **Query ($Q$)**: "What am I looking for right now?"
+- **Key ($K$)**: "What information do I contain?"
+- **Value ($V$)**: "Here is my actual content."
 
 When processing token $n$, the model computes its Key and Value vectors across every layer. In an autoregressive model with **causal masking**, token $n$ only attends to tokens that came before it ($0 \dots n-1$). It never looks ahead.
 
 Because of this forward-only property:
-* Token 5's Key and Value vectors **depend only on tokens 0 through 5**.
-* When you append token 6, the Keys and Values for tokens 0 through 5 **do not change**.
-* They are completely immutable. Once computed, they can be saved and reused indefinitely as long as the prefix remains untouched.
+
+- Token 5's Key and Value vectors **depend only on tokens 0 through 5**.
+- When you append token 6, the Keys and Values for tokens 0 through 5 **do not change**.
+- They are completely immutable. Once computed, they can be saved and reused indefinitely as long as the prefix remains untouched.
 
 ---
 
@@ -278,10 +282,10 @@ flowchart LR
   class P42,P104,P891 data;
 ```
 
-* GPU VRAM is pre-sliced into uniform, small physical blocks (typically **16 tokens per block**).
-* Memory doesn't have to be contiguous. Page 0 can live in Block 104, while Page 1 lives in Block 42.
-* A software **page table** maps logical token positions to physical blocks.
-* When caching a prefix, the engine doesn't need to move memory around. It simply saves the page table pointers. Multiple requests (or multiple agent turns) share the exact same physical blocks in VRAM without duplicating a single byte.
+- GPU VRAM is pre-sliced into uniform, small physical blocks (typically **16 tokens per block**).
+- Memory doesn't have to be contiguous. Page 0 can live in Block 104, while Page 1 lives in Block 42.
+- A software **page table** maps logical token positions to physical blocks.
+- When caching a prefix, the engine doesn't need to move memory around. It simply saves the page table pointers. Multiple requests (or multiple agent turns) share the exact same physical blocks in VRAM without duplicating a single byte.
 
 > **Note**: Unlike OS virtual memory, which is managed by the computer's CPU hardware MMU, PagedAttention is managed **in software inside custom GPU kernels** (like FlashInfer or Paged FlashAttention). The kernel receives the table of block pointers and fetches the non-contiguous memory directly inside GPU threads.
 
@@ -312,10 +316,10 @@ flowchart TB
   class SESS1,SESS2,SESS2_T2 data;
 ```
 
-* **The Trunk**: The static system instructions and tool schemas are shared across all sessions. They live near the root.
-* **The Branches**: When Agent A and Agent B ask different questions, the tree branches.
-* **Matching**: When a new request arrives, the server walks the tree from the root. If it matches 2,000 tokens along an existing path, it pins those 2,000 tokens' physical blocks, mounts their page tables, and only calculates the remaining suffix tokens.
-* **Eviction (LRU)**: When GPU memory fills up, the server evicts unpinned nodes that haven't been accessed recently (Least Recently Used), freeing physical blocks back into the available pool.
+- **The Trunk**: The static system instructions and tool schemas are shared across all sessions. They live near the root.
+- **The Branches**: When Agent A and Agent B ask different questions, the tree branches.
+- **Matching**: When a new request arrives, the server walks the tree from the root. If it matches 2,000 tokens along an existing path, it pins those 2,000 tokens' physical blocks, mounts their page tables, and only calculates the remaining suffix tokens.
+- **Eviction (LRU)**: When GPU memory fills up, the server evicts unpinned nodes that haven't been accessed recently (Least Recently Used), freeing physical blocks back into the available pool.
 
 ---
 
@@ -323,15 +327,16 @@ flowchart TB
 
 Depending on which LLM API your agent uses, prompt caching operates in one of two modes: **Automatic** or **Explicit**.
 
-| Provider / Engine | Caching Type | Minimum Prefix Size | Cache Pricing | Eviction Policy |
-| :--- | :--- | :--- | :--- | :--- |
-| **OpenAI** (GPT-4o, o1) | Automatic | 1,024 tokens | 50% discount on hits; 0% write fee | 5-10 min idle eviction |
-| **Anthropic** (Claude 3.5 Sonnet / Opus) | Explicit (`cache_control`) | 1,024 tokens (2,048 on Haiku) | 90% discount on hits; 25% write surcharge | 5-minute TTL (refreshed on hit) |
-| **DeepSeek** (V3, R1) | Automatic | 64 tokens | 90% discount on hits; 0% write fee | Dynamic LRU |
-| **Google Gemini** | Explicit (Context Cache API) + Automatic | 32k tokens (explicit) | 75% discount on hits; hourly storage fee | Explicit TTL (default 1 hr) |
-| **Open-Source** (vLLM, SGLang) | Automatic (APC) | Block size (typically 16 tokens) | Hardware cost only | Dynamic LRU / Radix eviction |
+| Provider / Engine                        | Caching Type                             | Minimum Prefix Size              | Cache Pricing                             | Eviction Policy                 |
+| :--------------------------------------- | :--------------------------------------- | :------------------------------- | :---------------------------------------- | :------------------------------ |
+| **OpenAI** (GPT-4o, o1)                  | Automatic                                | 1,024 tokens                     | 50% discount on hits; 0% write fee        | 5-10 min idle eviction          |
+| **Anthropic** (Claude 3.5 Sonnet / Opus) | Explicit (`cache_control`)               | 1,024 tokens (2,048 on Haiku)    | 90% discount on hits; 25% write surcharge | 5-minute TTL (refreshed on hit) |
+| **DeepSeek** (V3, R1)                    | Automatic                                | 64 tokens                        | 90% discount on hits; 0% write fee        | Dynamic LRU                     |
+| **Google Gemini**                        | Explicit (Context Cache API) + Automatic | 32k tokens (explicit)            | 75% discount on hits; hourly storage fee  | Explicit TTL (default 1 hr)     |
+| **Open-Source** (vLLM, SGLang)           | Automatic (APC)                          | Block size (typically 16 tokens) | Hardware cost only                        | Dynamic LRU / Radix eviction    |
 
 ### The Anthropic Breakpoint Rule
+
 If you build agents on Anthropic's Claude API, **caching is not automatic**. You must explicitly insert a `cache_control` breakpoint into the message array:
 
 ```json
@@ -341,7 +346,7 @@ If you build agents on Anthropic's Claude API, **caching is not automatic**. You
     {
       "type": "text",
       "text": "... 5,000 tokens of static documentation and tools ...",
-      "cache_control": {"type": "ephemeral"}
+      "cache_control": { "type": "ephemeral" }
     },
     {
       "type": "text",
@@ -367,20 +372,23 @@ Prompt caching requires a **strict, byte-for-byte exact prefix match from token 
 ```
 
 ### Rule 1: Order by Volatility (Static First, Dynamic Last)
+
 Always structure your agent's prompt so that unchanging text is at the very top, and rapidly changing text is at the very bottom:
 
 `Core System Rules` → `Tool Schemas` → `Static Context / Docs` → `Turn History` → `Volatile Variables`
 
-* ❌ **Bad**: Putting `Current Time: 2026-11-01 10:45:12` at the top of your system prompt. This invalidates the entire cache every second.
-*  **Good**: Injecting timestamps into the latest user turn or tool observation at the end of the context.
+- ❌ **Bad**: Putting `Current Time: 2026-11-01 10:45:12` at the top of your system prompt. This invalidates the entire cache every second.
+- **Good**: Injecting timestamps into the latest user turn or tool observation at the end of the context.
 
 ### Rule 2: Deterministic Serialization
-* ❌ **Bad**: Serializing tool definitions or JSON schemas from an unordered dictionary or hash set. On Turn 1, Tool A comes before Tool B; on Turn 2, Tool B comes before Tool A. This causes a cache miss.
-*  **Good**: Always sort dictionary keys (`json.dumps(obj, sort_keys=True)`) to ensure identical string output every time.
+
+- ❌ **Bad**: Serializing tool definitions or JSON schemas from an unordered dictionary or hash set. On Turn 1, Tool A comes before Tool B; on Turn 2, Tool B comes before Tool A. This causes a cache miss.
+- **Good**: Always sort dictionary keys (`json.dumps(obj, sort_keys=True)`) to ensure identical string output every time.
 
 ### Rule 3: Session Isolation
-* ❌ **Bad**: Placing `Session ID: 8dae-457f` or `User ID: 1042` inside the global system prompt.
-*  **Good**: Keep the system prompt completely agnostic of the user. That way, 1,000 concurrent users running the same agent can all share the same cached system prompt blocks in GPU memory.
+
+- ❌ **Bad**: Placing `Session ID: 8dae-457f` or `User ID: 1042` inside the global system prompt.
+- **Good**: Keep the system prompt completely agnostic of the user. That way, 1,000 concurrent users running the same agent can all share the same cached system prompt blocks in GPU memory.
 
 ---
 
@@ -427,7 +435,7 @@ class PrefixCacheSimulator:
             first_tok = tokens[idx]
             if first_tok not in curr.children:
                 break
-            
+
             child = curr.children[first_tok]
             chunk = child.token_chunk
             chunk_len = len(chunk)
@@ -494,6 +502,7 @@ if __name__ == "__main__":
 ```
 
 **Output:**
+
 ```
 Turn 1 -> Matched: 0 tokens (Cache Miss). Computing: 48 tokens.
 Turn 2 -> Matched: 48 tokens (Cache HIT!). Computing ONLY: 16 tokens.

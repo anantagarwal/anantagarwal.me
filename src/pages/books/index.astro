@@ -1,0 +1,150 @@
+---
+import { getCollection } from "astro:content";
+import Main from "@/layouts/Main.astro";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Footer from "@/components/Footer.astro";
+import BookCard from "@/components/BookCard.astro";
+import getSortedBooks from "@/utils/getSortedBooks";
+import { SITE } from "@/config";
+
+const books = await getCollection("books", ({ data }) => !data.draft);
+const sortedBooks = getSortedBooks(books);
+
+const techCount = sortedBooks.filter(b => b.data.category === "tech").length;
+const nonTechCount = sortedBooks.filter(
+  b => b.data.category === "non-tech"
+).length;
+---
+
+<Layout title={`Books | ${SITE.title}`}>
+  <Header />
+  <Main
+    pageTitle="Books"
+    pageDesc="Simple English summaries and practical takeaways from tech and non-tech books I have read."
+  >
+    {/* Category Filter Tabs */}
+    <div
+      id="book-filters"
+      class="flex flex-wrap items-center gap-2 mb-6"
+      role="group"
+      aria-label="Filter books by category"
+    >
+      <button
+        type="button"
+        data-filter="all"
+        aria-pressed="true"
+        class="book-filter-btn px-3 py-1.5 text-xs font-mono font-medium rounded border border-line-cta bg-surface-2 text-text-primary transition-colors cursor-pointer"
+      >
+        All [{sortedBooks.length}]
+      </button>
+      <button
+        type="button"
+        data-filter="tech"
+        aria-pressed="false"
+        class="book-filter-btn px-3 py-1.5 text-xs font-mono font-medium rounded border border-line-structure bg-surface-1 text-text-tertiary hover:text-text-primary hover:bg-surface-2 transition-colors cursor-pointer"
+      >
+        Tech [{techCount}]
+      </button>
+      <button
+        type="button"
+        data-filter="non-tech"
+        aria-pressed="false"
+        class="book-filter-btn px-3 py-1.5 text-xs font-mono font-medium rounded border border-line-structure bg-surface-1 text-text-tertiary hover:text-text-primary hover:bg-surface-2 transition-colors cursor-pointer"
+      >
+        Non-Tech [{nonTechCount}]
+      </button>
+    </div>
+
+    {/* Books Container */}
+    <div class="rounded-md border border-line-structure bg-surface-bg overflow-hidden shadow-xs">
+      {sortedBooks.length > 0 ? (
+        <ul id="book-list" class="divide-y divide-line-structure">
+          {sortedBooks.map(book => (
+            <BookCard {...book} />
+          ))}
+        </ul>
+      ) : (
+        <div class="px-4 sm:px-6 py-8 text-center text-sm font-mono text-text-tertiary">
+          No books added yet.
+        </div>
+      )}
+      <div
+        id="book-empty-filter"
+        class="hidden px-4 sm:px-6 py-8 text-center text-sm font-mono text-text-tertiary"
+      >
+        No books in this category yet.
+      </div>
+    </div>
+  </Main>
+
+  <Footer />
+</Layout>
+
+<script>
+  function initBookFilters() {
+    const filterContainer = document.querySelector("#book-filters");
+    const bookList = document.querySelector("#book-list");
+    const emptyState = document.querySelector("#book-empty-filter");
+    if (!filterContainer) return;
+
+    const buttons =
+      filterContainer.querySelectorAll<HTMLButtonElement>(".book-filter-btn");
+    const items = bookList
+      ? bookList.querySelectorAll<HTMLLIElement>("li[data-book-category]")
+      : [];
+
+    const applyFilter = (filter: string, updateUrl = false) => {
+      let visibleCount = 0;
+
+      items.forEach(item => {
+        const category = item.dataset.bookCategory;
+        const show = filter === "all" || category === filter;
+        item.classList.toggle("hidden", !show);
+        if (show) visibleCount++;
+      });
+
+      if (emptyState && items.length > 0) {
+        emptyState.classList.toggle("hidden", visibleCount > 0);
+      }
+
+      buttons.forEach(btn => {
+        const isActive = btn.dataset.filter === filter;
+        btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+        btn.classList.toggle("border-line-cta", isActive);
+        btn.classList.toggle("bg-surface-2", isActive);
+        btn.classList.toggle("text-text-primary", isActive);
+        btn.classList.toggle("border-line-structure", !isActive);
+        btn.classList.toggle("bg-surface-1", !isActive);
+        btn.classList.toggle("text-text-tertiary", !isActive);
+      });
+
+      if (updateUrl) {
+        const url = new URL(window.location.href);
+        if (filter === "all") {
+          url.searchParams.delete("category");
+        } else {
+          url.searchParams.set("category", filter);
+        }
+        history.replaceState(history.state, "", url.toString());
+      }
+    };
+
+    buttons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const filter = btn.dataset.filter || "all";
+        applyFilter(filter, true);
+      });
+    });
+
+    const initialCategory = new URLSearchParams(window.location.search).get(
+      "category"
+    );
+    if (initialCategory === "tech" || initialCategory === "non-tech") {
+      applyFilter(initialCategory, false);
+    }
+  }
+
+  initBookFilters();
+  document.addEventListener("astro:after-swap", initBookFilters);
+</script>

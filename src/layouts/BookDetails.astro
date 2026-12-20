@@ -1,0 +1,244 @@
+---
+import { Image } from "astro:assets";
+import { render, type CollectionEntry } from "astro:content";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Footer from "@/components/Footer.astro";
+import Datetime from "@/components/Datetime.astro";
+import ShareLinks from "@/components/ShareLinks.astro";
+import BackToTopButton from "@/components/BackToTopButton.astro";
+import { getBookPath } from "@/utils/getPath";
+import { slugifyStr } from "@/utils/slugify";
+import IconChevronLeft from "@/assets/icons/IconChevronLeft.svg";
+import IconChevronRight from "@/assets/icons/IconChevronRight.svg";
+import { SITE } from "@/config";
+
+export interface Props {
+  book: CollectionEntry<"books">;
+  books: CollectionEntry<"books">[];
+}
+
+const { book, books } = Astro.props;
+
+const {
+  title,
+  author,
+  category,
+  description,
+  coverImage,
+  amazonLink,
+  rating,
+  pubDatetime,
+  modDatetime,
+  timezone,
+  tags,
+} = book.data;
+
+const { Content } = await render(book);
+
+const categoryLabel = category === "tech" ? "Tech" : "Non-Tech";
+
+let ogImageUrl: string | undefined;
+if (typeof coverImage === "string") {
+  ogImageUrl = coverImage;
+} else if (coverImage?.src) {
+  ogImageUrl = coverImage.src;
+}
+
+const ogImage = ogImageUrl
+  ? new URL(ogImageUrl, Astro.url.origin).href
+  : undefined;
+
+const layoutProps = {
+  title: `${title} by ${author} | ${SITE.title}`,
+  author: SITE.author,
+  description,
+  pubDatetime,
+  modDatetime,
+  ogImage,
+  scrollSmooth: true,
+};
+
+/* ========== Prev/Next Books ========== */
+
+const allBooks = books.map(({ data: { title }, id, filePath }) => ({
+  id,
+  title,
+  filePath,
+}));
+
+const currentBookIndex = allBooks.findIndex(b => b.id === book.id);
+
+const prevBook = currentBookIndex > 0 ? allBooks[currentBookIndex - 1] : null;
+const nextBook =
+  currentBookIndex >= 0 && currentBookIndex < allBooks.length - 1
+    ? allBooks[currentBookIndex + 1]
+    : null;
+---
+
+<Layout {...layoutProps}>
+  <Header />
+  <main
+    id="main-content"
+    class="px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1"
+    data-pagefind-body
+  >
+    <!-- Top Breadcrumb Bar -->
+    <div class="flex items-center justify-between pb-4 border-b border-line-structure mb-6 text-xs font-mono text-text-tertiary">
+      <a
+        id="back-button"
+        href="/books"
+        class="inline-flex items-center gap-1.5 text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+      >
+        <span>&larr;</span>
+        <span>Back to books</span>
+      </a>
+      <span class="uppercase tracking-wider px-2 py-0.5 rounded border border-line-structure bg-surface-1 text-text-secondary">
+        {categoryLabel}
+      </span>
+    </div>
+
+    <!-- Book Header with Cover Art -->
+    <div class="mb-8 flex flex-col sm:flex-row gap-6 sm:gap-8 items-start">
+      <div class="shrink-0 w-36 sm:w-44 aspect-[2/3] rounded-md border border-line-structure bg-surface-2 overflow-hidden shadow-sm flex items-center justify-center">
+        {coverImage ? (
+          typeof coverImage === "string" ? (
+            <img
+              src={coverImage}
+              alt={`Book cover for ${title}`}
+              class="w-full h-full object-cover"
+            />
+          ) : (
+            <Image
+              src={coverImage}
+              alt={`Book cover for ${title}`}
+              class="w-full h-full object-cover"
+              width={352}
+              height={528}
+            />
+          )
+        ) : (
+          <div class="p-4 text-center flex flex-col items-center gap-1">
+            <span class="font-mono text-xs uppercase tracking-wider text-text-tertiary">
+              {categoryLabel}
+            </span>
+            <span class="text-xs text-text-secondary font-medium line-clamp-3">
+              {title}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div class="flex-1 min-w-0 flex flex-col gap-2">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-text-tertiary">
+          <Datetime {pubDatetime} {modDatetime} {timezone} size="sm" />
+          {rating && (
+            <>
+              <span>·</span>
+              <span>Rating: {rating}/5</span>
+            </>
+          )}
+        </div>
+
+        <h1
+          transition:name={slugifyStr(title)}
+          class="text-2xl sm:text-4xl font-semibold tracking-tight text-text-primary leading-[1.2]"
+        >
+          {title}
+        </h1>
+
+        <p class="font-mono text-sm text-text-secondary">by {author}</p>
+
+        {description && (
+          <p class="text-base text-text-secondary leading-relaxed mt-1 font-normal">
+            {description}
+          </p>
+        )}
+
+        {amazonLink && (
+          <div class="mt-3 flex flex-wrap items-center gap-3">
+            <a
+              href={amazonLink}
+              target="_blank"
+              rel="noopener noreferrer sponsored"
+              class="inline-flex items-center gap-2 px-4 py-2 text-xs font-mono font-medium rounded border border-line-cta bg-surface-1 hover:bg-surface-2 text-text-primary transition-colors"
+            >
+              <span>Buy on Amazon</span>
+              <span aria-hidden="true">&nearr;</span>
+            </a>
+          </div>
+        )}
+      </div>
+    </div>
+
+    <div class="border-b border-line-structure mb-8"></div>
+
+    <!-- Book Summary & Actions -->
+    <article id="article" class="app-prose w-full">
+      <Content />
+    </article>
+
+    <div class="my-8 border-t border-line-structure"></div>
+
+    <!-- Book Tags -->
+    {tags.length > 0 && (
+      <div class="my-6 flex flex-wrap gap-2 items-center">
+        <span class="font-mono text-xs text-text-tertiary">Topics:</span>
+        {tags.map(tag => (
+          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded border border-line-structure bg-surface-1 font-mono text-xs text-text-secondary">
+            <span>#</span>
+            <span>{tag}</span>
+          </span>
+        ))}
+      </div>
+    )}
+
+    <BackToTopButton />
+
+    <div class="my-6">
+      <ShareLinks />
+    </div>
+
+    <div class="my-8 border-t border-line-structure"></div>
+
+    <!-- Previous/Next Book Cards -->
+    <div
+      data-pagefind-ignore
+      class="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8"
+    >
+      {prevBook ? (
+        <a
+          href={getBookPath(prevBook.id, prevBook.filePath)}
+          class="group p-4 rounded-md border border-line-structure bg-surface-bg hover:border-line-cta hover:bg-surface-1 transition-colors flex flex-col gap-1.5"
+        >
+          <div class="flex items-center gap-1.5 text-xs font-mono text-text-tertiary">
+            <IconChevronLeft class="size-3.5 rtl:rotate-180" />
+            <span>Previous Book</span>
+          </div>
+          <div class="text-sm font-medium text-text-primary group-hover:text-text-primary line-clamp-2">
+            {prevBook.title}
+          </div>
+        </a>
+      ) : (
+        <div />
+      )}
+      {nextBook ? (
+        <a
+          href={getBookPath(nextBook.id, nextBook.filePath)}
+          class="group p-4 rounded-md border border-line-structure bg-surface-bg hover:border-line-cta hover:bg-surface-1 transition-colors flex flex-col items-end gap-1.5 text-right sm:col-start-2"
+        >
+          <div class="flex items-center gap-1.5 text-xs font-mono text-text-tertiary">
+            <span>Next Book</span>
+            <IconChevronRight class="size-3.5 rtl:rotate-180" />
+          </div>
+          <div class="text-sm font-medium text-text-primary group-hover:text-text-primary line-clamp-2">
+            {nextBook.title}
+          </div>
+        </a>
+      ) : (
+        <div />
+      )}
+    </div>
+  </main>
+  <Footer />
+</Layout>

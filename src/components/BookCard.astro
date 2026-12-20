@@ -1,0 +1,104 @@
+---
+import { Image } from "astro:assets";
+import type { CollectionEntry } from "astro:content";
+import { slugifyStr } from "@/utils/slugify";
+import { getBookPath } from "@/utils/getPath";
+import { SITE } from "@/config";
+
+export interface Props extends CollectionEntry<"books"> {
+  variant?: "h2" | "h3";
+}
+
+const { variant = "h2", data, id, filePath } = Astro.props;
+const {
+  title,
+  author,
+  category,
+  description,
+  pubDatetime,
+  timezone: bookTimezone,
+  coverImage,
+} = data;
+
+const bookDate = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: bookTimezone || SITE.timezone,
+}).format(new Date(pubDatetime));
+
+const categoryLabel = category === "tech" ? "Tech" : "Non-Tech";
+---
+
+<li class="list-none" data-book-category={category}>
+  <a
+    href={getBookPath(id, filePath)}
+    class="group relative flex items-start gap-4 sm:gap-5 px-4 sm:px-6 py-4 transition-colors hover:bg-surface-1"
+  >
+    {/* Book Cover Thumbnail */}
+    <div class="shrink-0 w-14 sm:w-16 aspect-[2/3] rounded border border-line-structure bg-surface-2 overflow-hidden flex items-center justify-center">
+      {coverImage ? (
+        typeof coverImage === "string" ? (
+          <img
+            src={coverImage}
+            alt={`Cover of ${title}`}
+            class="w-full h-full object-cover"
+            loading="lazy"
+          />
+        ) : (
+          <Image
+            src={coverImage}
+            alt={`Cover of ${title}`}
+            class="w-full h-full object-cover"
+            width={128}
+            height={192}
+          />
+        )
+      ) : (
+        <span class="font-mono text-[10px] uppercase tracking-wider text-text-tertiary text-center px-1">
+          Book
+        </span>
+      )}
+    </div>
+
+    {/* Book Details */}
+    <div class="flex-1 min-w-0 flex flex-col gap-1">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="font-mono text-[11px] uppercase tracking-wider text-text-tertiary">
+          {categoryLabel}
+        </span>
+        <span class="font-mono text-[11px] sm:text-[12px] text-text-tertiary tabular-nums">
+          {bookDate}
+        </span>
+      </div>
+
+      {variant === "h2" ? (
+        <h2
+          transition:name={slugifyStr(title)}
+          class="text-left text-[15px] sm:text-[16px] font-medium text-text-primary leading-snug"
+        >
+          <span class="langfuse-highlight">
+            <span>{title}</span>
+          </span>
+        </h2>
+      ) : (
+        <h3
+          transition:name={slugifyStr(title)}
+          class="text-left text-[15px] sm:text-[16px] font-medium text-text-primary leading-snug"
+        >
+          <span class="langfuse-highlight">
+            <span>{title}</span>
+          </span>
+        </h3>
+      )}
+
+      <p class="font-mono text-[12px] text-text-secondary">by {author}</p>
+
+      {description && (
+        <p class="text-[13px] text-text-tertiary line-clamp-2 leading-relaxed mt-0.5">
+          {description}
+        </p>
+      )}
+    </div>
+  </a>
+</li>

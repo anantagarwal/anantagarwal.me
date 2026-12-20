@@ -113,7 +113,8 @@ const experiences: Experience[] = [
     const isMultiRole = Array.isArray(exp.roles) && exp.roles.length > 0;
     const isPresent = Boolean(exp.dateRange && /present/i.test(exp.dateRange));
     const displayDuration =
-      exp.duration ?? (exp.dateRange ? formatDuration(exp.dateRange) : undefined);
+      exp.duration ??
+      (exp.dateRange ? formatDuration(exp.dateRange) : undefined);
 
     return (
       <div class="relative group">
