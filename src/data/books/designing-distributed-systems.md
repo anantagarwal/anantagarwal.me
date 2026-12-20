@@ -10,6 +10,8 @@ tags: ["distributed-systems", "kubernetes", "architecture", "system-design"]
 draft: false
 ---
 
+> **Deep-Dive Series**: Read my full 7-part engineering study notes with fintech examples, Kubernetes manifests, and architecture diagrams starting at the [Designing Distributed Systems Series Index](/posts/designing-distributed-systems/series-index).
+
 ## The Core Idea
 
 Building distributed software is hard because networks fail, machines restart, and traffic spikes without warning. Brendan Burns argues that you do not need to invent custom architecture for every new service. Just as object-oriented programming grew a shared vocabulary of design patterns, cloud-native systems built on containers and Kubernetes share a small set of repeatable building blocks.
