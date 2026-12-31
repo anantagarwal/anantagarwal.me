@@ -140,11 +140,6 @@ The difference between a **fixed workflow** and an **agent** is simply _who owns
 - **Fixed workflow (code-driven):** Your backend's normal `if/else` logic dictates the sequence (verify order ownership -> check 30-day delivery window -> generate return label), calling the LLM only for bounded language tasks. For predictable bookstore processes, this is faster, cheaper, and vastly easier to debug.
 - **Agent (model-driven):** Your backend runs the `while` loop and lets the model decide which tool to call next, which pays off on open-ended troubleshooting where you cannot script the path upfront.
 
-The difference between a **fixed workflow** and an **agent** is simply *who owns the control flow*:
-
-- **Fixed workflow (code-driven):** Your backend's normal `if/else` logic dictates the sequence (verify order ownership -> check 30-day delivery window -> generate return label), calling the LLM only for bounded language tasks. For predictable bookstore processes, this is faster, cheaper, and vastly easier to debug.
-- **Agent (model-driven):** Your backend runs the `while` loop and lets the model decide which tool to call next, which pays off on open-ended troubleshooting where you cannot script the path upfront.
-
 This is also where modern ecosystem standards fit in. Frameworks like LangChain, LlamaIndex, and Semantic Kernel can speed up early prototypes, though many teams prefer thin provider SDK calls once requirements settle. **MCP (Model Context Protocol)** standardizes how external tools and data sources plug into an assistant without bespoke glue code, while **agent skills** keep prompts lean through progressive disclosure: listing one-line summaries of specialized playbooks (such as international customs claims) in the base prompt and loading the full step-by-step instructions only when that scenario comes up.
 
 At this point, you have five distinct ways to shape what your assistant knows and does:
@@ -227,3 +222,5 @@ Production teams close the loop by connecting **observability** directly to **ev
 > **Takeaway**: Start with a narrow task and treat the language model as an untrusted reasoning component inside normal software. Ground it in current facts with hybrid RAG, let it act only through permission-checked tools, keep your prompt prefixes cacheable, and test the entire pipeline against real customer failure traces rather than demo prompts.
 
 When an AI project stalls between a cool prototype and a reliable product, the missing piece is almost never a smarter model. It is the engineering around the model you already have.
+
+> **Hands-on companion**: Want to run this architecture yourself? Follow the step-by-step TypeScript and Docker Compose implementation in [Building the LLM Bookstore Assistant: From Theory to Running Code](/posts/building-the-llm-bookstore-assistant).
