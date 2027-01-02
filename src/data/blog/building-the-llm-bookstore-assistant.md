@@ -15,7 +15,7 @@ description: "A hands-on TypeScript implementation of the online bookstore assis
 
 In [The LLM Ecosystem Explained](/posts/the-llm-ecosystem-explained), we walked through how a production LLM system grows from a bare model into a reliable product: hybrid RAG, permission-checked tools, an explicit agent loop, deterministic guardrails, tracing, and layered evals. Theory is clean on a whiteboard, though, and things only really click once you watch the failure modes happen on your own machine.
 
-This post is the hands-on companion. We are going to build that exact **online bookstore support assistant** in TypeScript using a small open-source stack you can run locally in a few minutes. The complete working repository is available at [github.com/anantagarwal/llm-bookstore-assistant](https://github.com/anantagarwal/llm-bookstore-assistant).
+This post is the hands-on companion. We are going to build that exact **online bookstore support assistant** in TypeScript using a small open-source stack you can run locally in a few minutes. The complete working code lives at [github.com/anantagarwal/blog-solutions/tree/main/llm-bookstore-assistant](https://github.com/anantagarwal/blog-solutions/tree/main/llm-bookstore-assistant).
 
 ## 1. The stack and local setup
 
@@ -43,8 +43,8 @@ flowchart LR
 Clone the repo, start the Docker Compose stack (which automatically pulls `qwen2.5:3b` and `nomic-embed-text` on first boot), and install dependencies:
 
 ```bash
-git clone https://github.com/anantagarwal/llm-bookstore-assistant.git
-cd llm-bookstore-assistant
+git clone https://github.com/anantagarwal/blog-solutions.git
+cd blog-solutions/llm-bookstore-assistant
 docker compose up -d
 docker compose logs -f ollama-init
 cp .env.example .env
